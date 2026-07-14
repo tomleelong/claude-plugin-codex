@@ -88,7 +88,7 @@ The review command accepts:
 
 `auto` reviews staged, unstaged, and untracked changes when the working tree is dirty. Otherwise, it compares the current branch with the detected default branch. Default-branch detection tries `origin/HEAD`, then `main`, `master`, and `trunk`. The runner never fetches missing refs; it reports a command for the user to approve or run.
 
-The default total review bundle budget is 204,800 bytes (200 KiB). An oversized review fails before Claude is called and is never silently truncated, because a partial patch could produce a misleading approval. Small untracked text files may be included within bounded per-file and total limits; binary, generated, unreadable, and omitted content is identified explicitly.
+The default total review bundle budget is 204,800 bytes (200 KiB). An oversized review fails before Claude is called and is never silently truncated, because a partial patch could produce a misleading approval. Small untracked text files may be included within bounded per-file and total limits; binary and oversized content is identified explicitly.
 
 Use `--json` when another tool needs the validated structured result. Human-facing output defaults to stable Markdown.
 

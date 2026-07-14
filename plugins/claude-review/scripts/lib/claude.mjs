@@ -218,6 +218,15 @@ export function parseClaudeJsonOutput(stdout) {
   throw new ClaudeProcessError("Claude JSON output did not contain the review contract");
 }
 
+function reportedModel(stdout) {
+  try {
+    const root = JSON.parse(stdout.trim());
+    return root?.model ?? root?.model_name ?? root?.metadata?.model ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function runClaudeReview(options = {}) {
   const {
     prompt,
@@ -246,6 +255,6 @@ export async function runClaudeReview(options = {}) {
   }
   return {
     review: parseClaudeJsonOutput(result.stdout),
-    diagnostics: { durationMs, stderr },
+    diagnostics: { durationMs, stderr, model: reportedModel(result.stdout) },
   };
 }

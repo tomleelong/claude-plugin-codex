@@ -108,7 +108,7 @@ test("runner sends the prompt on stdin and uses direct argument-array spawning",
       process.stdin.on('end', () => {
         if (args.some(arg => arg.includes('hostile; touch'))) process.exit(12);
         const review = {verdict:'approve',summary:prompt,findings:[],next_steps:[]};
-        console.log(JSON.stringify({type:'result', structured_output:review}));
+        console.log(JSON.stringify({type:'result', model:'claude-fixture', structured_output:review}));
       });
     }
   `);
@@ -116,6 +116,7 @@ test("runner sends the prompt on stdin and uses direct argument-array spawning",
   const result = await runClaudeReview({ claudePath: executable, prompt, schema });
   assert.equal(result.review.summary, prompt);
   assert.ok(Number.isFinite(result.diagnostics.durationMs));
+  assert.equal(result.diagnostics.model, 'claude-fixture');
 });
 
 test("runner preserves non-zero stderr but redacts environment values", async () => {

@@ -59,7 +59,6 @@ export function addUntrackedChangedLines(changedLines, untrackedFiles = []) {
 }
 
 export async function buildReviewPrompt({
-  pluginRoot,
   mode = 'standard',
   focus = null,
   target,
