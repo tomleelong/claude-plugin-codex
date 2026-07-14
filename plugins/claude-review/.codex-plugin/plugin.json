@@ -1,0 +1,18 @@
+{
+  "name": "claude-review",
+  "version": "0.1.0",
+  "description": "Claude Review plugin",
+  "author": {
+    "name": "Local developer"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Claude Review",
+    "shortDescription": "Use Claude Review in Codex.",
+    "longDescription": "Claude Review adds a local Codex plugin scaffold.",
+    "developerName": "Local developer",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "Help me use Claude Review."
+  }
+}
