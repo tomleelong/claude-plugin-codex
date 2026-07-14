@@ -4,6 +4,17 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["verdict", "summary", "findings", "next_steps"],
+  "allOf": [
+    {
+      "if": {
+        "properties": { "verdict": { "const": "approve" } },
+        "required": ["verdict"]
+      },
+      "then": {
+        "properties": { "findings": { "maxItems": 0 } }
+      }
+    }
+  ],
   "properties": {
     "verdict": {
       "type": "string",

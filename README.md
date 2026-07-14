@@ -86,7 +86,7 @@ The review command accepts:
 --json
 ```
 
-`auto` reviews staged, unstaged, and untracked changes when the working tree is dirty. Otherwise, it compares the current branch with the detected default branch. Default-branch detection tries `origin/HEAD`, then `main`, `master`, and `trunk`. The runner never fetches missing refs; it reports a command for the user to approve or run.
+`auto` reviews staged, unstaged, and untracked changes when the working tree is dirty. Otherwise, it compares the current branch with the detected default branch. Explicit branch review requires a clean working tree so Claude's read-only context cannot disagree with the commit diff. Default-branch detection tries `origin/HEAD`, then `main`, `master`, and `trunk`. The runner never fetches missing refs; it reports a command for the user to approve or run.
 
 The default total review bundle budget is 204,800 bytes (200 KiB). An oversized review fails before Claude is called and is never silently truncated, because a partial patch could produce a misleading approval. Small untracked text files may be included within bounded per-file and total limits; binary and oversized content is identified explicitly.
 
@@ -94,7 +94,7 @@ Use `--json` when another tool needs the validated structured result. Human-faci
 
 ## Read-only and security behavior
 
-Repository content, diffs, file names, and commit messages are treated as untrusted input and are clearly delimited from the review instructions. They are passed to child processes as arguments or standard input, never through an interpolated shell command.
+Repository content, diffs, file names, and commit messages are treated as untrusted input and are clearly delimited from the review instructions. They are passed to child processes as arguments or standard input, never through an interpolated shell command. Git textconv, external diff execution, configured filesystem monitors, and optional Git lock writes are disabled. Untracked symlinks are represented by their link-target text and are never dereferenced.
 
 The nested Claude process runs once with safe mode and session persistence disabled. It receives only the `Read`, `Glob`, and `Grep` tools—never write/edit tools, Bash, web, MCP, browser, or background-agent tools. The runner fingerprints Git status before and after review and fails if the workspace changes unexpectedly.
 

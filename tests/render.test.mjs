@@ -39,6 +39,10 @@ test("strict validation rejects unknown properties and invalid locations", () =>
   assert.throws(() => validateReviewContract({ ...review(), extra: true }), ReviewValidationError);
   assert.throws(() => validateReviewContract(review([finding({ line_end: 9 })])), /line_start/);
   assert.throws(() => validateReviewContract(review([finding({ confidence: 2 })])), /0 to 1/);
+  assert.throws(
+    () => validateReviewContract({ ...review([finding()]), verdict: "approve" }),
+    /cannot approve.*contains findings/,
+  );
 });
 
 test("normalization marks files and line ranges outside the diff", () => {

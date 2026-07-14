@@ -9,6 +9,8 @@ export const DEFAULT_MAX_PATCH_BYTES = 200 * 1024;
 /** Maximum size of one untracked text file included in a review (64 KiB). */
 export const DEFAULT_MAX_UNTRACKED_FILE_BYTES = 64 * 1024;
 
+const SAFE_GIT_PREFIX = ['-c', 'core.fsmonitor=false'];
+
 export class GitCommandError extends Error {
   constructor(args, result) {
     const detail = result.stderr.trim() || `git exited with status ${result.exitCode}`;
@@ -45,9 +47,9 @@ export function runGit(args, {
   }
 
   return new Promise((resolve, reject) => {
-    const child = spawnImpl('git', args, {
+    const child = spawnImpl('git', [...SAFE_GIT_PREFIX, ...args], {
       cwd,
-      env: { ...env, LC_ALL: 'C' },
+      env: { ...env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' },
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -100,13 +102,13 @@ export async function getPorcelainStatus(repositoryRoot, options = {}) {
 
 /** Capture a stable status digest before invoking an external reviewer. */
 export async function captureStatusFingerprint(repositoryRoot, options = {}) {
-  const [status, stagedDiff, unstagedDiff, untrackedOutput] = await Promise.all([
+  const [status, stagedDiff, unstagedDiff, untrackedOutput, headCommit, headRefResult] = await Promise.all([
     getPorcelainStatus(repositoryRoot, options),
-    runGit(['diff', '--binary', '--cached', '--no-ext-diff', '--no-renames', '--'], {
+    runGit(['diff', '--binary', '--cached', '--no-ext-diff', '--no-textconv', '--no-renames', '--'], {
       cwd: repositoryRoot,
       ...options,
     }).then((result) => result.stdout),
-    runGit(['diff', '--binary', '--no-ext-diff', '--no-renames', '--'], {
+    runGit(['diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-renames', '--'], {
       cwd: repositoryRoot,
       ...options,
     }).then((result) => result.stdout),
@@ -114,8 +116,20 @@ export async function captureStatusFingerprint(repositoryRoot, options = {}) {
       cwd: repositoryRoot,
       ...options,
     }).then((result) => result.stdout),
+    runGit(['rev-parse', '--verify', 'HEAD'], {
+      cwd: repositoryRoot,
+      ...options,
+    }).then((result) => result.stdout.trimEnd()),
+    runGit(['symbolic-ref', '--quiet', 'HEAD'], {
+      cwd: repositoryRoot,
+      allowFailure: true,
+      ...options,
+    }),
   ]);
+  const headRef = headRefResult.exitCode === 0 ? headRefResult.stdout.trimEnd() : null;
   const hash = createHash('sha256')
+    .update('head-commit\0').update(headCommit).update('\0')
+    .update('head-ref\0').update(headRef ?? 'DETACHED').update('\0')
     .update('status\0').update(status)
     .update('staged\0').update(stagedDiff)
     .update('unstaged\0').update(unstagedDiff);
@@ -140,6 +154,8 @@ export async function captureStatusFingerprint(repositoryRoot, options = {}) {
     algorithm: 'sha256',
     digest: hash.digest('hex'),
     status,
+    headCommit,
+    headRef,
   };
 }
 

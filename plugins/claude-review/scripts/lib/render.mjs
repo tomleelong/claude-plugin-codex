@@ -78,6 +78,9 @@ export function validateReviewContract(review) {
       throw new ReviewValidationError("expected a number from 0 to 1", `${path}.confidence`);
     }
   });
+  if (review.verdict === "approve" && review.findings.length > 0) {
+    throw new ReviewValidationError('cannot approve a review that contains findings', "$.verdict");
+  }
   if (!Array.isArray(review.next_steps)) {
     throw new ReviewValidationError("expected an array", "$.next_steps");
   }

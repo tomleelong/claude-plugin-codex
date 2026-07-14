@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -16,8 +16,8 @@ import {
   verifyStatusFingerprint,
 } from '../plugins/claude-review/scripts/lib/git.mjs';
 import {
+  DirtyBranchReviewError,
   PatchTooLargeError,
-  UnsafeReviewPathError,
   resolveReviewTarget,
 } from '../plugins/claude-review/scripts/lib/review-target.mjs';
 
@@ -58,8 +58,11 @@ test('runGit always uses an argument array and shell:false', async () => {
   const result = await runGit(['rev-parse', '--end-of-options', hostile], { spawnImpl });
   assert.equal(result.stdout, 'ok\n');
   assert.equal(invocation.command, 'git');
-  assert.deepEqual(invocation.args, ['rev-parse', '--end-of-options', hostile]);
+  assert.deepEqual(invocation.args, [
+    '-c', 'core.fsmonitor=false', 'rev-parse', '--end-of-options', hostile,
+  ]);
   assert.equal(invocation.options.shell, false);
+  assert.equal(invocation.options.env.GIT_OPTIONAL_LOCKS, '0');
 });
 
 test('auto scope collects staged, unstaged, and safe untracked text without shell interpolation', async () => {
@@ -145,12 +148,45 @@ test('default branch detection prefers origin/HEAD, then main/master/trunk', asy
   assert.equal(await detectDefaultBranch(repository), 'origin/release');
 });
 
-test('escaping untracked symlinks are rejected', { skip: process.platform === 'win32' }, async () => {
+test('untracked symlinks include only link text and never dereference ignored files', { skip: process.platform === 'win32' }, async () => {
   const repository = await fixture();
-  await symlink('../outside-secret', path.join(repository, 'escape-link'));
+  await writeFile(path.join(repository, '.gitignore'), '.env\n');
+  await writeFile(path.join(repository, '.env'), 'TOP_SECRET_VALUE\n');
+  git(repository, 'add', '.gitignore');
+  git(repository, 'commit', '-m', 'ignore secrets');
+  await symlink('.env', path.join(repository, 'secret-link'));
+  const target = await resolveReviewTarget({ cwd: repository, scope: 'working-tree' });
+  const link = target.untrackedFiles.find((file) => file.path === 'secret-link');
+  assert.equal(link.content, '.env');
+  assert.doesNotMatch(link.content, /TOP_SECRET_VALUE/);
+  assert.match(link.note, /without dereferencing/);
+});
+
+test('diff collection and fingerprints never execute configured textconv commands', async () => {
+  const repository = await fixture();
+  const marker = path.join(repository, 'TEXTCONV_RAN');
+  const textconv = path.join(repository, 'textconv.mjs');
+  await writeFile(path.join(repository, '.gitattributes'), 'tracked.txt diff=hostile\n');
+  await writeFile(textconv, `#!/usr/bin/env node\nimport { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(marker)}, 'ran');\nprocess.stdout.write(readFileSync(process.argv[2]));\n`);
+  await chmod(textconv, 0o755);
+  git(repository, 'add', '.gitattributes');
+  git(repository, 'commit', '-m', 'configure attributes');
+  git(repository, 'config', 'diff.hostile.textconv', textconv);
+  await writeFile(path.join(repository, 'tracked.txt'), 'changed without textconv\n');
+
+  await captureStatusFingerprint(repository);
+  const target = await resolveReviewTarget({ cwd: repository, scope: 'working-tree' });
+  assert.match(target.patches.unstaged, /changed without textconv/);
+  await assert.rejects(readFile(marker));
+});
+
+test('branch scope rejects a dirty checkout whose context would contradict the commit diff', async () => {
+  const repository = await fixture();
+  git(repository, 'switch', '-c', 'feature');
+  await writeFile(path.join(repository, 'tracked.txt'), 'dirty context\n');
   await assert.rejects(
-    resolveReviewTarget({ cwd: repository, scope: 'working-tree' }),
-    UnsafeReviewPathError,
+    resolveReviewTarget({ cwd: repository, scope: 'branch', base: 'main' }),
+    (error) => error instanceof DirtyBranchReviewError && /clean working tree/.test(error.message),
   );
 });
 
@@ -178,6 +214,18 @@ test('status fingerprints detect content-only tracked and untracked mutations', 
   assert.equal(before.status, after.status);
   assert.throws(() => assertStatusFingerprintUnchanged(before, after), /working tree changed/i);
   await assert.rejects(verifyStatusFingerprint(repository, before), /working tree changed/i);
+});
+
+test('status fingerprints detect checkout changes even when HEAD commit and status match', async () => {
+  const repository = await fixture();
+  git(repository, 'branch', 'same-commit');
+  const before = await captureStatusFingerprint(repository);
+  git(repository, 'switch', 'same-commit');
+  const after = await captureStatusFingerprint(repository);
+  assert.equal(before.headCommit, after.headCommit);
+  assert.notEqual(before.headRef, after.headRef);
+  assert.notEqual(before.digest, after.digest);
+  assert.throws(() => assertStatusFingerprintUnchanged(before, after), /working tree changed/i);
 });
 
 test('hostile base revisions are data, not commands or options', async () => {

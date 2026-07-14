@@ -10,6 +10,7 @@ import {
 } from './lib/claude.mjs';
 import {
   captureStatusFingerprint,
+  findRepositoryRoot,
   runGit,
   verifyStatusFingerprint,
 } from './lib/git.mjs';
@@ -124,8 +125,10 @@ function targetLabel(target) {
 }
 
 async function runReview(options, signal) {
+  const repositoryRoot = await findRepositoryRoot(process.cwd());
+  const before = await captureStatusFingerprint(repositoryRoot);
   const target = await resolveReviewTarget({
-    cwd: process.cwd(),
+    cwd: repositoryRoot,
     scope: options.scope,
     base: options.base,
     maxPatchBytes: options.maxPatchBytes,
@@ -143,7 +146,7 @@ async function runReview(options, signal) {
 
   const schema = JSON.parse(await readFile(new URL('../schemas/review-output.schema.json', import.meta.url), 'utf8'));
   const prompt = await buildReviewPrompt({ mode: options.mode, focus: options.focus, target });
-  const before = await captureStatusFingerprint(target.repositoryRoot);
+  await verifyStatusFingerprint(target.repositoryRoot, before);
   let result;
   let reviewError;
   try {

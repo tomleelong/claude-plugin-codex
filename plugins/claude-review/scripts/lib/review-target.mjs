@@ -1,4 +1,4 @@
-import { lstat, readFile, readlink, realpath, stat } from 'node:fs/promises';
+import { lstat, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import {
   DEFAULT_MAX_PATCH_BYTES,
@@ -33,6 +33,13 @@ export class UnsafeReviewPathError extends Error {
     super(`Unsafe untracked path ${JSON.stringify(filePath)}: ${reason}`);
     this.name = 'UnsafeReviewPathError';
     this.path = filePath;
+  }
+}
+
+export class DirtyBranchReviewError extends Error {
+  constructor() {
+    super('Branch-scoped review requires a clean working tree because Claude reads context from the checkout. Commit, stash, or remove local changes, or use --scope working-tree.');
+    this.name = 'DirtyBranchReviewError';
   }
 }
 
@@ -85,7 +92,7 @@ async function gitText(repositoryRoot, args, gitOptions) {
 }
 
 async function collectDiff(repositoryRoot, rangeArgs, source, gitOptions) {
-  const shared = ['--no-ext-diff', '--no-renames'];
+  const shared = ['--no-ext-diff', '--no-textconv', '--no-renames'];
   const [patch, nameStatus, statText, numstat] = await Promise.all([
     gitText(repositoryRoot, ['diff', ...shared, ...rangeArgs, '--'], gitOptions),
     gitText(repositoryRoot, ['diff', '--name-status', '-z', ...shared, ...rangeArgs, '--'], gitOptions),
@@ -117,33 +124,17 @@ async function inspectUntracked(repositoryRoot, relativePath, maxFileBytes) {
   }
 
   const entry = await lstat(absolutePath);
-  let dataPath = absolutePath;
-  const notes = [];
   if (entry.isSymbolicLink()) {
     const target = await readlink(absolutePath);
-    const lexicalTarget = path.resolve(path.dirname(absolutePath), target);
-    if (!isWithin(repositoryRoot, lexicalTarget)) {
-      throw new UnsafeReviewPathError(relativePath, `symlink target ${JSON.stringify(target)} escapes the repository`);
-    }
-    try {
-      const resolvedTarget = await realpath(absolutePath);
-      if (!isWithin(repositoryRoot, resolvedTarget)) {
-        throw new UnsafeReviewPathError(relativePath, `symlink target ${JSON.stringify(target)} escapes the repository`);
-      }
-      dataPath = resolvedTarget;
-    } catch (error) {
-      if (error instanceof UnsafeReviewPathError) throw error;
-      return {
-        path: relativePath,
-        bytes: Buffer.byteLength(target),
-        content: target,
-        note: `Untracked symlink is dangling; included link target ${JSON.stringify(target)} as text.`,
-      };
-    }
-    notes.push(`Untracked symlink target stays inside the repository: ${JSON.stringify(target)}.`);
+    return {
+      path: relativePath,
+      bytes: Buffer.byteLength(target),
+      content: target,
+      note: `Untracked symlink; included link target ${JSON.stringify(target)} as text without dereferencing it.`,
+    };
   }
 
-  const metadata = entry.isSymbolicLink() ? await stat(dataPath) : entry;
+  const metadata = entry;
   if (!metadata.isFile()) {
     return { path: relativePath, bytes: 0, content: null, note: 'Untracked entry is not a regular file; content was omitted.' };
   }
@@ -156,7 +147,7 @@ async function inspectUntracked(repositoryRoot, relativePath, maxFileBytes) {
     };
   }
 
-  const content = await readFile(dataPath);
+  const content = await readFile(absolutePath);
   if (content.includes(0)) {
     return {
       path: relativePath,
@@ -169,7 +160,7 @@ async function inspectUntracked(repositoryRoot, relativePath, maxFileBytes) {
     path: relativePath,
     bytes: content.length,
     content: content.toString('utf8'),
-    note: notes.length ? notes.join(' ') : null,
+    note: null,
   };
 }
 
@@ -248,6 +239,7 @@ export async function resolveReviewTarget({
   if (resolvedScope === 'working-tree') {
     collected = await collectWorkingTree(repositoryRoot, maxUntrackedFileBytes, gitOptions);
   } else {
+    if (status.length > 0) throw new DirtyBranchReviewError();
     baseRef = base || await detectDefaultBranch(repositoryRoot, gitOptions);
     if (!baseRef) throw new DefaultBranchNotFoundError();
     baseCommit = await resolveCommit(repositoryRoot, baseRef, gitOptions);

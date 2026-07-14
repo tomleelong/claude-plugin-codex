@@ -35,6 +35,8 @@ Translate the request into arguments:
 - Pass the user's stated concern unchanged with `--focus`.
 - Pass `--model`, `--effort`, budget, timeout, or `--json` only when the user requests an override or raw structured output.
 
+Branch scope requires a clean working tree. If local changes are present, explain that they would make Claude's checkout context disagree with the commit diff and ask the user to commit/stash them or use working-tree scope.
+
 Run `node <plugin-root>/scripts/claude-review.mjs setup` when the runner reports a missing dependency, unsupported Claude capability, or authentication failure. The separate `$claude-review-setup` skill provides the full setup workflow.
 
 ## Preserve the safety boundary
