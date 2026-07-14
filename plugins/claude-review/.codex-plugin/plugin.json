@@ -1,18 +1,34 @@
 {
   "name": "claude-review",
   "version": "0.1.0",
-  "description": "Claude Review plugin",
+  "description": "Run explicit, structured, read-only code reviews with the locally authenticated Claude Code CLI.",
   "author": {
-    "name": "Local developer"
+    "name": "Claude Review contributors"
   },
+  "license": "Apache-2.0",
+  "keywords": [
+    "claude",
+    "code-review",
+    "git",
+    "read-only"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Claude Review",
-    "shortDescription": "Use Claude Review in Codex.",
-    "longDescription": "Claude Review adds a local Codex plugin scaffold.",
-    "developerName": "Local developer",
-    "category": "Productivity",
-    "capabilities": [],
-    "defaultPrompt": "Help me use Claude Review."
+    "shortDescription": "Structured, read-only code review with Claude",
+    "longDescription": "Explicitly ask the locally installed Claude Code CLI to review a working tree or branch and return structured findings without changing project files.",
+    "developerName": "Claude Review contributors",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read-only code review",
+      "Working-tree review",
+      "Branch comparison",
+      "Structured findings"
+    ],
+    "defaultPrompt": [
+      "Use $claude-review to review my uncommitted changes.",
+      "Use $claude-review to review this branch against main.",
+      "Use $claude-review for an adversarial review focused on authorization."
+    ]
   }
 }

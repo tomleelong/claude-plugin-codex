@@ -1,0 +1,9 @@
+Claude Review for Codex
+Copyright 2026 Claude Review contributors
+
+This implementation is original. It was informed by publicly documented behavior and
+architectural ideas from openai/codex-plugin-cc, but no source files from that project
+were copied or adapted for this implementation.
+
+If a future contribution copies or adapts third-party source, this NOTICE must be
+updated with the source, affected files, copyright notice, and required attribution.
