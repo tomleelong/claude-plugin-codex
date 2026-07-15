@@ -10,7 +10,7 @@
         "required": ["verdict"]
       },
       "then": {
-        "properties": { "findings": { "maxItems": 0 } }
+        "properties": { "findings": { "type": "array", "maxItems": 0 } }
       }
     }
   ],
