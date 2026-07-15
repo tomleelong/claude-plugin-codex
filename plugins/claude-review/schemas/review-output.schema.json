@@ -3,17 +3,6 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["verdict", "summary", "findings", "next_steps"],
-  "allOf": [
-    {
-      "if": {
-        "properties": { "verdict": { "const": "approve" } },
-        "required": ["verdict"]
-      },
-      "then": {
-        "properties": { "findings": { "type": "array", "maxItems": 0 } }
-      }
-    }
-  ],
   "properties": {
     "verdict": {
       "type": "string",
