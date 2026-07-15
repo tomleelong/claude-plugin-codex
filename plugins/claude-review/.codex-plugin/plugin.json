@@ -1,10 +1,13 @@
 {
   "name": "claude-review",
-  "version": "0.1.0+codex.20260714234926",
+  "version": "0.1.0",
   "description": "Run explicit, structured, read-only code reviews with the locally authenticated Claude Code CLI.",
   "author": {
-    "name": "Claude Review contributors"
+    "name": "Claude Review contributors",
+    "url": "https://github.com/tomleelong"
   },
+  "homepage": "https://github.com/tomleelong/claude-plugin-codex#readme",
+  "repository": "https://github.com/tomleelong/claude-plugin-codex",
   "license": "Apache-2.0",
   "keywords": [
     "claude",

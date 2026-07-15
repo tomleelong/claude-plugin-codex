@@ -13,14 +13,23 @@ Prerequisites:
 - Git
 - Claude Code CLI, authenticated with your existing account
 
-Clone or download this repository, then register its repo-local marketplace and install the plugin:
+Register the GitHub marketplace and install the plugin:
 
 ```bash
-codex plugin marketplace add /absolute/path/to/claude-plugin-codex
-codex plugin add claude-review@personal
+codex plugin marketplace add tomleelong/claude-plugin-codex
+codex plugin add claude-review@claude-review
 ```
 
-Start a new Codex thread after installation so the new skills are discovered. If your Codex installation already has a marketplace named `personal`, give this repo marketplace a distinct name before installing or use the marketplace name Codex reports for it.
+Start a new Codex thread after installation so the new skills are discovered. The installation is user-wide and makes the skills available from any repository.
+
+To update later:
+
+```bash
+codex plugin marketplace upgrade claude-review
+codex plugin add claude-review@claude-review
+```
+
+For local plugin development, substitute the absolute path to this checkout for `tomleelong/claude-plugin-codex`. Remove the GitHub marketplace first if it is already configured because both sources use the same marketplace name.
 
 ## Authenticate and check setup
 

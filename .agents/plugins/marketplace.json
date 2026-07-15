@@ -1,7 +1,7 @@
 {
-  "name": "personal",
+  "name": "claude-review",
   "interface": {
-    "displayName": "Personal"
+    "displayName": "Claude Review"
   },
   "plugins": [
     {
