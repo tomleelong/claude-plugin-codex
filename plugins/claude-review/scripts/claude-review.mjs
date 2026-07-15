@@ -221,7 +221,8 @@ if (isEntrypoint) {
       const message = error?.code === 'ENOENT'
         ? `Required executable not found: ${error.path ?? error.message}`
         : error?.message ?? String(error);
-      process.stderr.write(`claude-review: ${message}\n`);
+      const diagnostic = [error?.stderr, error?.stdout].filter((value) => value?.trim()).join('\n');
+      process.stderr.write(`claude-review: ${message}${diagnostic ? `\n${diagnostic.trimEnd()}` : ''}\n`);
       process.exitCode = 1;
     },
   );

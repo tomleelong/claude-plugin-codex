@@ -123,6 +123,7 @@ test("runner sends the prompt on stdin and uses direct argument-array spawning",
 
 test("runner preserves non-zero stderr but redacts environment values", async () => {
   const executable = await fakeClaude(`
+    process.stdout.write('structured failure');
     process.stderr.write('token=' + process.env.TEST_SECRET);
     process.exit(7);
   `);
@@ -135,7 +136,7 @@ test("runner preserves non-zero stderr but redacts environment values", async ()
       capabilities: { required: true, missing: [], model: true, effort: true },
     }),
     (error) => error.code === 7 && !error.stderr.includes("very-secret-value")
-      && error.stderr.includes("[REDACTED]"),
+      && error.stderr.includes("[REDACTED]") && error.stdout === "structured failure",
   );
 });
 

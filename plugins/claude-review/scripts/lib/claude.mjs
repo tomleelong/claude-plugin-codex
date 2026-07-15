@@ -245,11 +245,13 @@ export async function runClaudeReview(options = {}) {
   const result = await runProcess(claudePath, args, { ...options, env, input: prompt });
   const durationMs = Date.now() - startedAt;
   const stderr = redactDiagnosticText(result.stderr, env);
+  const stdout = redactDiagnosticText(result.stdout, env);
   if (result.code !== 0) {
     throw new ClaudeProcessError(`Claude review failed with exit code ${result.code}`, {
       code: result.code,
       signal: result.signal,
       stderr,
+      stdout,
       durationMs,
     });
   }
