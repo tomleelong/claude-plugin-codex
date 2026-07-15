@@ -1,6 +1,6 @@
 {
   "name": "claude-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run explicit, structured, read-only code reviews with the locally authenticated Claude Code CLI.",
   "author": {
     "name": "Claude Review contributors",

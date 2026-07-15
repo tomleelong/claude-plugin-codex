@@ -17,6 +17,7 @@ import {
 
 const schemaPath = resolve("plugins/claude-review/schemas/review-output.schema.json");
 const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+assert.equal(schema.$schema, undefined, "Claude CLI must not need a remote JSON Schema metaschema");
 const cleanReview = {
   verdict: "approve",
   summary: "No defects found.",
