@@ -1,8 +1,8 @@
 # Claude Review for Codex
 
-Claude Review is a Codex plugin that sends an explicitly selected Git working tree or branch diff to the locally installed Claude Code CLI for a second, structured code review. It returns Claude's findings without changing files, Git refs, Claude sessions, or credentials.
+Claude Review is a Codex plugin that sends an explicitly selected Git working tree, linked worktree, branch, or GitHub PR diff to the locally installed Claude Code CLI for a second, structured code review. It returns Claude's findings without changing files, Git refs, Claude sessions, or credentials.
 
-The first release supports working-tree and current-branch reviews. Direct review by GitHub PR number or URL is planned but is not supported yet.
+PR reviews use the authenticated GitHub CLI and never check out, fetch, or comment on the PR.
 
 ## Install
 
@@ -56,6 +56,8 @@ The main skill is explicit-only because each invocation starts a separate Claude
 ```text
 $claude-review review my uncommitted changes
 $claude-review review this branch against main
+$claude-review review PR 482
+$claude-review review PR https://github.com/org/repo/pull/482
 $claude-review run an adversarial review focused on authorization boundaries
 $claude-review review this branch against trunk with high effort
 ```
@@ -84,7 +86,9 @@ node plugins/claude-review/scripts/claude-review.mjs review \
 The review command accepts:
 
 ```text
---scope auto|working-tree|branch
+--scope auto|working-tree|branch|pr
+--pr <number|url>
+--worktree <path>
 --base <ref>
 --mode standard|adversarial
 --focus <text>
@@ -96,6 +100,8 @@ The review command accepts:
 ```
 
 `auto` reviews staged, unstaged, and untracked changes when the working tree is dirty. Otherwise, it compares the current branch with the detected default branch. Explicit branch review requires a clean working tree so Claude's read-only context cannot disagree with the commit diff. Default-branch detection tries `origin/HEAD`, then `main`, `master`, and `trunk`. The runner never fetches missing refs; it reports a command for the user to approve or run.
+
+`--worktree <path>` points the review at a linked worktree without checking it out or modifying it. `--pr <number|url>` obtains PR metadata and the patch with `gh pr view` and `gh pr diff`; the PR's GitHub base is authoritative and cannot be overridden with `--base`.
 
 The default total review bundle budget is 204,800 bytes (200 KiB). An oversized review fails before Claude is called and is never silently truncated, because a partial patch could produce a misleading approval. Small untracked text files may be included within bounded per-file and total limits; binary and oversized content is identified explicitly.
 
@@ -141,7 +147,7 @@ The workspace changed during review
 
 A PR number or URL was requested
 
-: Direct PR review is not available in this release. Review an already-prepared local branch against its base, or wait for planned PR support; the plugin will not check out or fetch a PR implicitly.
+: Ensure `gh` is installed and authenticated with `gh auth status`. The plugin does not check out or fetch the PR.
 
 ## License
 

@@ -33,5 +33,12 @@ test('setup rejects review-only options', () => {
 test('numeric and enum arguments are validated', () => {
   assert.throws(() => parseArgs(['review', '--max-patch-bytes', '0']), /positive integer/);
   assert.throws(() => parseArgs(['review', '--effort', 'extreme']), /Unsupported effort/);
-  assert.throws(() => parseArgs(['review', '--pr', '12']), /Unknown argument/);
+  assert.equal(parseArgs(['review', '--pr', '12']).scope, 'pr');
+  assert.equal(parseArgs(['review', '--scope', 'working-tree', '--worktree', '../other']).worktree, '../other');
+});
+
+test('PR and base/worktree target combinations are rejected', () => {
+  assert.throws(() => parseArgs(['review', '--scope', 'pr']), /requires --pr/);
+  assert.throws(() => parseArgs(['review', '--pr', '12', '--base', 'main']), /branch scope/);
+  assert.throws(() => parseArgs(['review', '--pr', '12', '--worktree', '../other']), /cannot be combined/);
 });

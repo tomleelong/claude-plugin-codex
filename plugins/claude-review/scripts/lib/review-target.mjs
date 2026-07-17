@@ -11,6 +11,7 @@ import {
   resolveCommit,
   runGit,
 } from './git.mjs';
+import { resolvePullRequest } from './github.mjs';
 
 export class PatchTooLargeError extends Error {
   constructor(actualBytes, maxBytes) {
@@ -40,6 +41,20 @@ export class DirtyBranchReviewError extends Error {
   constructor() {
     super('Branch-scoped review requires a clean working tree because Claude reads context from the checkout. Commit, stash, or remove local changes, or use --scope working-tree.');
     this.name = 'DirtyBranchReviewError';
+  }
+}
+
+export class ConflictingReviewTargetError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ConflictingReviewTargetError';
+  }
+}
+
+export class DirtyPullRequestReviewError extends Error {
+  constructor() {
+    super('PR-scoped review requires a clean working tree because Claude reads context from the checkout. Commit, stash, or remove local changes before reviewing the remote PR.');
+    this.name = 'DirtyPullRequestReviewError';
   }
 }
 
@@ -201,8 +216,10 @@ function reviewInputBytes(bundle) {
  * Resolve and collect a local review target.
  *
  * Options:
- * - scope: "auto", "working-tree", or "branch" (default "auto")
+ * - scope: "auto", "working-tree", "branch", or "pr" (default "auto")
  * - base: optional branch/commit-ish for branch scope
+ * - pr: optional GitHub PR number or URL
+ * - worktree: optional checkout path to inspect instead of cwd
  * - maxPatchBytes: combined patch plus included untracked-text budget; defaults
  *   to DEFAULT_MAX_PATCH_BYTES. The resolver throws rather than truncating.
  * - maxUntrackedFileBytes: per-file inclusion limit (oversized files get notes)
@@ -215,28 +232,48 @@ export async function resolveReviewTarget({
   cwd = process.cwd(),
   scope = 'auto',
   base = null,
+  pr = null,
+  worktree = null,
   maxPatchBytes = DEFAULT_MAX_PATCH_BYTES,
   maxUntrackedFileBytes = DEFAULT_MAX_UNTRACKED_FILE_BYTES,
   gitOptions = {},
 } = {}) {
-  if (!['auto', 'working-tree', 'branch'].includes(scope)) {
+  if (!['auto', 'working-tree', 'branch', 'pr'].includes(scope)) {
     throw new TypeError(`Unsupported review scope: ${scope}`);
+  }
+  if (pr && scope !== 'pr' && scope !== 'auto') {
+    throw new ConflictingReviewTargetError('--pr cannot be combined with an explicit non-PR scope');
+  }
+  if (base && pr) {
+    throw new ConflictingReviewTargetError('--base cannot be combined with --pr; the PR base is authoritative');
   }
   validateBudget('maxPatchBytes', maxPatchBytes);
   validateBudget('maxUntrackedFileBytes', maxUntrackedFileBytes);
 
-  const repositoryRoot = await findRepositoryRoot(cwd, gitOptions);
+  const reviewCwd = worktree ? path.resolve(cwd, worktree) : cwd;
+  const repositoryRoot = await findRepositoryRoot(reviewCwd, gitOptions);
   const [status, currentBranch] = await Promise.all([
     getPorcelainStatus(repositoryRoot, gitOptions),
     getCurrentBranch(repositoryRoot, gitOptions),
   ]);
-  const resolvedScope = scope === 'auto' ? (status.length > 0 ? 'working-tree' : 'branch') : scope;
+  const resolvedScope = pr ? 'pr' : (scope === 'auto' ? (status.length > 0 ? 'working-tree' : 'branch') : scope);
 
   let baseRef = null;
   let baseCommit = null;
   let mergeBase = null;
   let collected;
-  if (resolvedScope === 'working-tree') {
+  if (resolvedScope === 'pr') {
+    if (status.length > 0) throw new DirtyPullRequestReviewError();
+    const pullRequest = await resolvePullRequest(pr, { cwd: repositoryRoot, ...gitOptions });
+    collected = {
+      patches: { staged: null, unstaged: null, branch: null, pr: pullRequest.patch },
+      changedFiles: pullRequest.changedFiles,
+      diffStats: { staged: null, unstaged: null, branch: null, pr: pullRequest.stat },
+      untrackedFiles: [],
+      notes: pullRequest.notes,
+      pullRequest: pullRequest.metadata,
+    };
+  } else if (resolvedScope === 'working-tree') {
     collected = await collectWorkingTree(repositoryRoot, maxUntrackedFileBytes, gitOptions);
   } else {
     if (status.length > 0) throw new DirtyBranchReviewError();

@@ -73,6 +73,7 @@ export async function buildReviewPrompt({
     current_branch: target.currentBranch,
     base_ref: target.baseRef,
     merge_base: target.mergeBase,
+    pull_request: target.pullRequest ?? null,
     changed_files: target.changedFiles,
     diff_stats: target.diffStats,
     notes: target.notes,

@@ -20,6 +20,20 @@ import {
   PatchTooLargeError,
   resolveReviewTarget,
 } from '../plugins/claude-review/scripts/lib/review-target.mjs';
+import { parsePullRequestPatch } from '../plugins/claude-review/scripts/lib/github.mjs';
+
+test('GitHub PR patches expose changed files and binary omissions', () => {
+  const files = parsePullRequestPatch([
+    'diff --git a/src/a.js b/src/a.js',
+    '--- a/src/a.js', '+++ b/src/a.js', '@@ -1 +1 @@', '-old', '+new',
+    'diff --git a/image.png b/image.png',
+    'new file mode 100644', 'Binary files /dev/null and b/image.png differ',
+  ].join('\n'));
+  assert.deepEqual(files, [
+    { path: 'src/a.js', status: 'M', source: 'pr' },
+    { path: 'image.png', status: 'A', source: 'pr', binary: true },
+  ]);
+});
 
 function git(repository, ...args) {
   return execFileSync('git', args, {
@@ -136,6 +150,18 @@ test('branch scope diffs HEAD from the merge base, not the base branch tip', asy
   assert.doesNotMatch(target.patches.branch, /main-only\.txt/);
   assert.equal(target.changedFiles[0].path, 'feature.txt');
   assert.ok(target.mergeBase);
+});
+
+test('working-tree scope can target a linked worktree without changing cwd', async () => {
+  const repository = await fixture();
+  const linkedParent = await mkdtemp(path.join(os.tmpdir(), 'claude-review-linked-parent-'));
+  const linked = path.join(linkedParent, 'linked-worktree');
+  git(repository, 'worktree', 'add', '-b', 'linked', linked, 'main');
+  await writeFile(path.join(linked, 'tracked.txt'), 'linked change\n');
+  const target = await resolveReviewTarget({ cwd: repository, scope: 'working-tree', worktree: linked });
+  assert.ok(target.repositoryRoot.endsWith('/linked-worktree'));
+  assert.match(target.patches.unstaged, /linked change/);
+  assert.equal((await readFile(path.join(repository, 'tracked.txt'), 'utf8')), 'base\n');
 });
 
 test('default branch detection prefers origin/HEAD, then main/master/trunk', async () => {

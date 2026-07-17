@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import {
@@ -25,7 +26,9 @@ Usage:
   claude-review.mjs review [options]
 
 Review options:
-  --scope <auto|working-tree|branch>  Target selection (default: auto)
+  --scope <auto|working-tree|branch|pr>  Target selection (default: auto)
+  --pr <number|url>                   Review a GitHub PR without checking it out
+  --worktree <path>                   Review a linked worktree path
   --base <ref>                        Local base ref for branch review
   --mode <standard|adversarial>       Review style (default: standard)
   --focus <text>                      User-supplied review focus
@@ -41,7 +44,7 @@ The runner never fetches refs, checks out branches, writes files, or posts comme
 const VALUE_OPTIONS = new Map([
   ['--scope', 'scope'], ['--base', 'base'], ['--mode', 'mode'], ['--focus', 'focus'],
   ['--model', 'model'], ['--effort', 'effort'], ['--max-patch-bytes', 'maxPatchBytes'],
-  ['--timeout-ms', 'timeoutMs'],
+  ['--timeout-ms', 'timeoutMs'], ['--pr', 'pr'], ['--worktree', 'worktree'],
 ]);
 
 export function parseArgs(argv) {
@@ -60,8 +63,11 @@ export function parseArgs(argv) {
       throw new TypeError(`Unknown argument: ${argument}`);
     }
   }
-  if (!['auto', 'working-tree', 'branch'].includes(options.scope)) {
+  if (!['auto', 'working-tree', 'branch', 'pr'].includes(options.scope)) {
     throw new TypeError(`Unsupported scope: ${options.scope}`);
+  }
+  if (options.scope === 'pr' && !options.pr) {
+    throw new TypeError('--scope pr requires --pr <number|url>');
   }
   if (!['standard', 'adversarial'].includes(options.mode)) {
     throw new TypeError(`Unsupported mode: ${options.mode}`);
@@ -80,8 +86,15 @@ export function parseArgs(argv) {
   if (options.base && options.scope !== 'branch') {
     throw new TypeError('--base can only be used with branch scope');
   }
+  if (options.pr && options.scope === 'branch') {
+    throw new TypeError('--pr cannot be combined with branch scope; use --scope pr or omit --scope');
+  }
+  if (options.pr) options.scope = 'pr';
+  if (options.worktree && options.scope === 'pr') {
+    throw new TypeError('--worktree cannot be combined with --pr');
+  }
   if (command === 'setup') {
-    const invalid = ['base', 'focus', 'model', 'effort', 'maxPatchBytes', 'timeoutMs']
+    const invalid = ['base', 'pr', 'worktree', 'focus', 'model', 'effort', 'maxPatchBytes', 'timeoutMs']
       .filter((key) => options[key] !== undefined);
     if (options.scope !== 'auto' || options.mode !== 'standard' || invalid.length) {
       throw new TypeError('setup accepts only --json or --help');
@@ -119,18 +132,25 @@ async function runSetup(options, signal) {
 }
 
 function targetLabel(target) {
+  if (target.scope === 'pr') {
+    const pr = target.pullRequest;
+    return `PR #${pr?.number ?? 'unknown'} (${pr?.baseRefName ?? 'base'} <- ${pr?.headRefName ?? 'head'})`;
+  }
   return target.scope === 'branch'
     ? `${target.baseRef}@${target.mergeBase}...HEAD`
     : `working tree on ${target.currentBranch ?? 'detached HEAD'}`;
 }
 
 async function runReview(options, signal) {
-  const repositoryRoot = await findRepositoryRoot(process.cwd());
+  const reviewCwd = options.worktree ? path.resolve(process.cwd(), options.worktree) : process.cwd();
+  const repositoryRoot = await findRepositoryRoot(reviewCwd);
   const before = await captureStatusFingerprint(repositoryRoot);
   const target = await resolveReviewTarget({
     cwd: repositoryRoot,
     scope: options.scope,
     base: options.base,
+    pr: options.pr,
+    worktree: options.worktree,
     maxPatchBytes: options.maxPatchBytes,
   });
   if (target.patchBytes === 0) {
@@ -179,7 +199,7 @@ async function runReview(options, signal) {
       label: 'Claude Review',
       ...normalized,
       diagnostics,
-      target: { scope: target.scope, changed_files: target.changedFiles, patch_bytes: target.patchBytes },
+      target: { scope: target.scope, changed_files: target.changedFiles, patch_bytes: target.patchBytes, pull_request: target.pullRequest ?? null },
       no_files_changed: true,
     }, null, 2)}\n`);
   } else {
