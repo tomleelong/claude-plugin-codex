@@ -1,6 +1,6 @@
 {
   "name": "claude-review-codex-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "A read-only Claude Code review plugin for Codex CLI",
   "type": "module",

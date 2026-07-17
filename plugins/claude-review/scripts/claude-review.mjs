@@ -35,7 +35,7 @@ Review options:
   --model <alias>                     Optional Claude model or alias
   --effort <level>                    low, medium, high, xhigh, or max
   --max-patch-bytes <n>               Input budget (default: 204800)
-  --timeout-ms <n>                    Claude timeout (default: 120000)
+  --timeout-ms <n>                    Claude timeout (default: 600000)
   --json                              Emit validated JSON instead of Markdown
   -h, --help                          Show this help
 

@@ -11,6 +11,8 @@ export const REQUIRED_CLAUDE_FLAGS = Object.freeze([
   "--json-schema",
 ]);
 
+export const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+
 export class ClaudeProcessError extends Error {
   constructor(message, details = {}) {
     super(message);
@@ -31,7 +33,7 @@ function runProcess(command, args, options = {}) {
     cwd,
     env = process.env,
     input,
-    timeoutMs = 120_000,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
     signal,
     spawnImpl = spawn,
   } = options;

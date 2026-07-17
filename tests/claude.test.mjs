@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   ClaudeProcessError,
   ClaudeTimeoutError,
+  DEFAULT_TIMEOUT_MS,
   buildClaudeArgs,
   getClaudeAuthStatus,
   parseClaudeCapabilities,
@@ -25,6 +26,10 @@ const cleanReview = {
   findings: [],
   next_steps: [],
 };
+
+test("default Claude timeout allows up to ten minutes", () => {
+  assert.equal(DEFAULT_TIMEOUT_MS, 600_000);
+});
 
 async function fakeClaude(source) {
   const directory = await mkdtemp(join(tmpdir(), "fake-claude-"));
