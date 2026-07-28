@@ -10,12 +10,17 @@ test('parseArgs accepts the documented review surface', () => {
   ]), {
     command: 'review', scope: 'branch', base: 'main', mode: 'adversarial',
     focus: 'authorization', model: 'opus', effort: 'high', maxPatchBytes: 4096,
-    timeoutMs: 5000, json: true,
+    timeoutMs: 5000, json: true, hostOutput: false,
   });
 });
 
 test('review is the default command', () => {
   assert.equal(parseArgs(['--scope', 'working-tree']).command, 'review');
+});
+
+test('host output is accepted for reviews but not setup', () => {
+  assert.equal(parseArgs(['review', '--host-output']).hostOutput, true);
+  assert.throws(() => parseArgs(['setup', '--host-output']), /setup accepts only/);
 });
 
 test('a base ref selects branch scope and conflicts with working-tree scope', () => {

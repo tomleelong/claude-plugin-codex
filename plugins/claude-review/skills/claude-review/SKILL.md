@@ -15,6 +15,7 @@ Resolve `<plugin-root>` as two directories above this `SKILL.md`. Run the comman
 
 ```bash
 node <plugin-root>/scripts/claude-review.mjs review \
+  --host-output \
   [--scope auto|working-tree|branch|pr] \
   [--pr <number|url>] \
   [--worktree <path>] \
@@ -29,6 +30,8 @@ node <plugin-root>/scripts/claude-review.mjs review \
 ```
 
 Pass each argument separately. Do not interpolate refs, paths, or focus text into a shell expression.
+
+`--host-output` is required when running through Codex. It preserves a failed-review diagnostic on stdout because the command host can otherwise omit streams from non-zero commands. It does not turn a failed review into an approval.
 
 Translate the request into arguments:
 

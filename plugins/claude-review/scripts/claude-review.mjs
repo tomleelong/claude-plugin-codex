@@ -36,6 +36,7 @@ Review options:
   --effort <level>                    low, medium, high, xhigh, or max
   --max-patch-bytes <n>               Input budget (default: 204800)
   --timeout-ms <n>                    Claude timeout (default: 600000)
+  --host-output                       Return failed-review diagnostics on stdout for Codex hosts
   --json                              Emit validated JSON instead of Markdown
   -h, --help                          Show this help
 
@@ -51,10 +52,11 @@ export function parseArgs(argv) {
   const args = [...argv];
   let command = 'review';
   if (args[0] === 'review' || args[0] === 'setup') command = args.shift();
-  const options = { command, scope: 'auto', mode: 'standard', json: false };
+  const options = { command, scope: 'auto', mode: 'standard', json: false, hostOutput: false };
   while (args.length) {
     const argument = args.shift();
     if (argument === '--json') options.json = true;
+    else if (argument === '--host-output') options.hostOutput = true;
     else if (argument === '--help' || argument === '-h') options.help = true;
     else if (VALUE_OPTIONS.has(argument)) {
       if (!args.length) throw new TypeError(`${argument} requires a value`);
@@ -94,7 +96,7 @@ export function parseArgs(argv) {
     throw new TypeError('--worktree cannot be combined with --pr');
   }
   if (command === 'setup') {
-    const invalid = ['base', 'pr', 'worktree', 'focus', 'model', 'effort', 'maxPatchBytes', 'timeoutMs']
+    const invalid = ['base', 'pr', 'worktree', 'focus', 'model', 'effort', 'maxPatchBytes', 'timeoutMs', 'hostOutput']
       .filter((key) => options[key] !== undefined);
     if (options.scope !== 'auto' || options.mode !== 'standard' || invalid.length) {
       throw new TypeError('setup accepts only --json or --help');
@@ -235,6 +237,7 @@ export async function main(argv = process.argv.slice(2)) {
 
 const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntrypoint) {
+  const hostOutput = process.argv.includes('--host-output');
   main().then(
     (code) => { process.exitCode = code; },
     (error) => {
@@ -247,7 +250,9 @@ if (isEntrypoint) {
       // Keep stderr for terminal users while mirroring the actionable diagnostic for the host.
       process.stderr.write(output);
       process.stdout.write(output);
-      process.exitCode = 1;
+      // Codex's command host can discard output from non-zero commands. This mode is
+      // intentionally opt-in and makes the failed-review diagnostic observable there.
+      process.exitCode = hostOutput ? 0 : 1;
     },
   );
 }

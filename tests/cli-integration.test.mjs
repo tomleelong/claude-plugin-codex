@@ -114,6 +114,43 @@ if (args.includes('--help')) {
   assert.match(result.stderr, /Claude completed without structured output/);
 });
 
+test('host output mode returns an observable failed-review diagnostic', async () => {
+  const fixture = await mkdtemp(path.join(tmpdir(), 'claude-review-host-output-'));
+  const repository = path.join(fixture, 'repository');
+  const bin = path.join(fixture, 'bin');
+  await mkdir(repository);
+  await mkdir(bin);
+  await writeFile(path.join(repository, 'hello.js'), 'export const value = 1;\n');
+  assert.equal(run('git', ['init', '-q', '-b', 'main'], { cwd: repository }).status, 0);
+  assert.equal(run('git', ['add', 'hello.js'], { cwd: repository }).status, 0);
+  assert.equal(run('git', [
+    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test',
+    'commit', '-q', '-m', 'initial',
+  ], { cwd: repository }).status, 0);
+  await writeFile(path.join(repository, 'hello.js'), 'export const value = 2;\n');
+
+  const fakeClaude = path.join(bin, 'claude');
+  await writeFile(fakeClaude, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args.includes('--help')) {
+  console.log('--print --safe-mode --no-session-persistence --permission-mode --tools --output-format --json-schema --model --effort');
+} else if (args[0] === 'auth') {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'fixture' }));
+} else {
+  process.stderr.write('upstream failed');
+}
+`);
+  await chmod(fakeClaude, 0o755);
+
+  const result = run(process.execPath, [runner, 'review', '--scope', 'working-tree', '--host-output'], {
+    cwd: repository,
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Claude review did not return a valid structured report/);
+  assert.match(result.stdout, /upstream failed/);
+});
+
 test('CLI rejects a target changed during capability probes before Claude review starts', async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), 'claude-review-stale-'));
   const repository = path.join(fixture, 'repository');
