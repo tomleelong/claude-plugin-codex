@@ -242,7 +242,11 @@ if (isEntrypoint) {
         ? `Required executable not found: ${error.path ?? error.message}`
         : error?.message ?? String(error);
       const diagnostic = [error?.stderr, error?.stdout].filter((value) => value?.trim()).join('\n');
-      process.stderr.write(`claude-review: ${message}${diagnostic ? `\n${diagnostic.trimEnd()}` : ''}\n`);
+      const output = `claude-review: ${message}${diagnostic ? `\n${diagnostic.trimEnd()}` : ''}\n`;
+      // The Codex command host surfaces stdout for failed skill commands but can omit stderr.
+      // Keep stderr for terminal users while mirroring the actionable diagnostic for the host.
+      process.stderr.write(output);
+      process.stdout.write(output);
       process.exitCode = 1;
     },
   );

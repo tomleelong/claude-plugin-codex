@@ -1,0 +1,4 @@
+interface:
+  display_name: "Claude Review Host Auth"
+  short_description: "Use the host Claude CLI login without auth prompts"
+  default_prompt: "Use $claude-review-host-auth to run Claude Review with the host CLI login."

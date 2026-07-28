@@ -98,6 +98,7 @@ test("JSON parser accepts direct and known structured wrappers", () => {
 });
 
 test("JSON parser rejects malformed and non-contract output", () => {
+  assert.throws(() => parseClaudeJsonOutput(""), /completed without structured output/);
   assert.throws(() => parseClaudeJsonOutput("not json"), ClaudeProcessError);
   assert.throws(() => parseClaudeJsonOutput(JSON.stringify({ result: "hello" })), /malformed JSON/);
   assert.throws(() => parseClaudeJsonOutput(JSON.stringify({ ...cleanReview, extra: true })), /expected exactly/);
@@ -142,6 +143,24 @@ test("runner preserves non-zero stderr but redacts environment values", async ()
     }),
     (error) => error.code === 7 && !error.stderr.includes("very-secret-value")
       && error.stderr.includes("[REDACTED]") && error.stdout === "structured failure",
+  );
+});
+
+test("runner retains stderr when a successful Claude process omits structured output", async () => {
+  const executable = await fakeClaude(`
+    process.stderr.write('upstream diagnostic');
+  `);
+  await assert.rejects(
+    runClaudeReview({
+      claudePath: executable,
+      prompt: "review",
+      schema,
+      capabilities: { required: true, missing: [], model: true, effort: true },
+    }),
+    (error) => error instanceof ClaudeProcessError
+      && /did not return a valid structured report/.test(error.message)
+      && error.stderr === 'upstream diagnostic'
+      && error.stdout === '',
   );
 });
 

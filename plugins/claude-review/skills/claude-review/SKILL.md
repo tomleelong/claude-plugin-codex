@@ -7,6 +7,8 @@ description: Run an explicit, structured, read-only code review through the loca
 
 Run the bundled review runner and return Claude's report faithfully. Treat this skill as explicit-only: never invoke it unless the user names `$claude-review`.
 
+Authentication is delegated to the host `claude` executable and its existing login. Do not start an auth flow, ask for credentials, or ask the user to run `claude auth login`; if the host CLI is unauthenticated, preserve the diagnostic and stop.
+
 ## Run a review
 
 Resolve `<plugin-root>` as two directories above this `SKILL.md`. Run the command from the repository the user wants reviewed:

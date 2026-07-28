@@ -194,7 +194,11 @@ function hasContractShape(value) {
 
 /** Parse direct schema output and known wrappers emitted by Claude CLI releases. */
 export function parseClaudeJsonOutput(stdout) {
-  const root = parseJson(stdout.trim(), "stdout");
+  const output = stdout.trim();
+  if (!output) {
+    throw new ClaudeProcessError("Claude completed without structured output");
+  }
+  const root = parseJson(output, "stdout");
   const candidates = [
     root,
     root?.structured_output,
@@ -257,8 +261,21 @@ export async function runClaudeReview(options = {}) {
       durationMs,
     });
   }
+  let review;
+  try {
+    review = parseClaudeJsonOutput(result.stdout);
+  } catch (error) {
+    throw new ClaudeProcessError(`Claude review did not return a valid structured report: ${error.message}`, {
+      code: result.code,
+      signal: result.signal,
+      stderr,
+      stdout,
+      durationMs,
+      cause: error,
+    });
+  }
   return {
-    review: parseClaudeJsonOutput(result.stdout),
+    review,
     diagnostics: { durationMs, stderr, model: reportedModel(result.stdout) },
   };
 }
